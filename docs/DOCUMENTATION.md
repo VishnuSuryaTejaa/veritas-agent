@@ -1,12 +1,13 @@
 # Veritas: Agentic AI Text Authenticity Investigator
 
 **Course:** Agentic AI & Autonomous Intelligence, Final Project
+**Student:** Vishnu Surya Teja V (Roll No. 230200046)
 **Live application:** https://veritas-ai-agent.vercel.app
 **Source code:** https://github.com/VishnuSuryaTejaa/veritas-agent
 
 | Name | Roll number | Contribution |
 | --- | --- | --- |
-| _Your name_ | _Roll no._ | _Contribution_ |
+| Vishnu Surya Teja V | 230200046 | Individual project: idea, agent design (LangGraph), detection tools, FastAPI backend, React frontend, deployment and documentation |
 
 ---
 

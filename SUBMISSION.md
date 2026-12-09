@@ -4,9 +4,11 @@
 
 **Course:** Agentic AI & Autonomous Intelligence
 
+**Submitted by:** Vishnu Surya Teja V, Roll No. 230200046 (individual project)
+
 | Name | Roll number | Contribution |
 | --- | --- | --- |
-| _Your name_ | _Roll no._ | _Contribution_ |
+| Vishnu Surya Teja V | 230200046 | Individual project: idea, agent design (LangGraph), detection tools, FastAPI backend, React frontend, deployment and documentation |
 
 ## Links
 

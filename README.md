@@ -161,4 +161,4 @@ vercel deploy --prod
 
 | Name | Roll number | Contribution |
 | --- | --- | --- |
-| _Your name_ | _Roll no._ | _Contribution_ |
+| Vishnu Surya Teja V | 230200046 | Individual project: idea, agent design (LangGraph), detection tools, FastAPI backend, React frontend, deployment and documentation |
