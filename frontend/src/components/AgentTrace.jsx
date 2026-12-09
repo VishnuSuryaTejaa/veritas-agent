@@ -29,7 +29,7 @@ export function summarize(name, r) {
     case 'second_opinion':
       return `${r.model} estimates ${r.ai_probability ?? '?'}% AI (${r.verdict ?? 'n/a'})`
     case 'web_source_check':
-      return r.found ? `Match found online · ${r.sources?.length || 0} source(s)` : 'No published copy found'
+      return r.found ? `Match found online · ${r.sources?.length || 0} source(s)` : `No published copy found (${r.engine || 'web'})`
     case 'compare_with_reference':
       return `Style similarity ${r.style_similarity}% · ${r.reading}`
     default:

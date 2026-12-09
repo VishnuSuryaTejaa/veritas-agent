@@ -2,23 +2,27 @@ import json
 import os
 import re
 
-import httpx
-from openai import OpenAI
+from openai import (
+    APIConnectionError, APITimeoutError, BadRequestError, InternalServerError, NotFoundError, OpenAI, RateLimitError,
+)
 
 GEMINI_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta"
 
 if GEMINI_KEY:
     BASE_URL = f"{GEMINI_URL}/openai/"
-    DEFAULTS = ("gemini-2.5-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-flash")
+    DEFAULTS = ("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemma-4-31b-it")
+    FALLBACKS = "gemini-flash-lite-latest,gemini-3.1-flash-lite,gemma-4-31b-it,gemma-4-26b-a4b-it"
 else:
     BASE_URL = os.getenv("LLM_BASE_URL", "https://ai-gateway.vercel.sh/v1")
-    DEFAULTS = ("google/gemini-2.5-flash", "google/gemini-3-flash", "openai/gpt-4.1-mini", "perplexity/sonar")
+    DEFAULTS = ("google/gemini-3.5-flash", "google/gemini-3-flash", "openai/gpt-4.1-mini")
+    FALLBACKS = ""
 
 AGENT_MODEL = os.getenv("AGENT_MODEL", DEFAULTS[0])
 JUDGE_MODEL = os.getenv("JUDGE_MODEL", DEFAULTS[1])
 SECOND_MODEL = os.getenv("SECOND_OPINION_MODEL", DEFAULTS[2])
-SEARCH_MODEL = os.getenv("SEARCH_MODEL", DEFAULTS[3])
+FALLBACK_MODELS = [m.strip() for m in os.getenv("FALLBACK_MODELS", FALLBACKS).split(",") if m.strip()]
+RETRYABLE = (RateLimitError, InternalServerError, NotFoundError, APITimeoutError, APIConnectionError, BadRequestError)
 
 
 def resolve_key(oidc_token=None):
@@ -26,16 +30,24 @@ def resolve_key(oidc_token=None):
 
 
 def models():
-    return {"agent": AGENT_MODEL, "judge": JUDGE_MODEL, "second_opinion": SECOND_MODEL, "search": SEARCH_MODEL}
+    return {"agent": AGENT_MODEL, "judge": JUDGE_MODEL, "second_opinion": SECOND_MODEL}
 
 
 def chat(key, model, messages, tools=None, temperature=0.2):
-    client = OpenAI(api_key=key, base_url=BASE_URL, timeout=90, max_retries=2)
-    kwargs = {"model": model, "messages": messages, "temperature": temperature}
-    if tools:
-        kwargs["tools"] = tools
-    res = client.chat.completions.create(**kwargs)
-    return res.choices[0].message
+    client = OpenAI(api_key=key, base_url=BASE_URL, timeout=60, max_retries=0)
+    error = None
+    for name in [model] + [m for m in FALLBACK_MODELS if m != model]:
+        kwargs = {"model": name, "messages": messages, "temperature": temperature}
+        if tools:
+            kwargs["tools"] = tools
+        try:
+            msg = client.chat.completions.create(**kwargs).choices[0].message
+        except RETRYABLE as e:
+            error = e
+            continue
+        msg.content = re.sub(r"<thought>.*?</thought>", "", msg.content or "", flags=re.S).strip()
+        return msg
+    raise error
 
 
 def parse_json(text):
@@ -56,20 +68,3 @@ def parse_json(text):
 def chat_json(key, model, messages):
     msg = chat(key, model, messages, temperature=0)
     return parse_json(msg.content)
-
-
-def web_search(key, prompt):
-    if not GEMINI_KEY:
-        return chat(key, SEARCH_MODEL, [{"role": "user", "content": prompt}]).content, []
-    res = httpx.post(
-        f"{GEMINI_URL}/models/{SEARCH_MODEL}:generateContent",
-        headers={"x-goog-api-key": key},
-        json={"contents": [{"parts": [{"text": prompt}]}], "tools": [{"google_search": {}}]},
-        timeout=60,
-    )
-    res.raise_for_status()
-    cand = res.json()["candidates"][0]
-    text = "".join(p.get("text", "") for p in cand.get("content", {}).get("parts", []))
-    chunks = cand.get("groundingMetadata", {}).get("groundingChunks", [])
-    sources = [{"title": c["web"].get("title", ""), "url": c["web"].get("uri", "")} for c in chunks if "web" in c]
-    return text, sources

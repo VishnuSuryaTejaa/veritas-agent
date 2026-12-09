@@ -1,12 +1,14 @@
+import html
 import ipaddress
+import re
 import socket
 from html.parser import HTMLParser
 from statistics import mean
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import httpx
 
-from .llm import SECOND_MODEL, chat_json, parse_json, web_search
+from .llm import SECOND_MODEL, chat_json
 from .text_utils import (
     ai_likeness, clamp, fingerprint, phrase_hits, segment_scores, transition_hits, words,
 )
@@ -47,7 +49,7 @@ SECOND_OPINION = spec(
 )
 WEB_CHECK = spec(
     "web_source_check",
-    "Search the live web for one distinctive sentence from the document to find out if it was copied from a published source.",
+    "Search the web (DuckDuckGo, with Wikipedia as fallback) for one distinctive sentence from the document to find out if it was copied from a published source.",
     {"sentence": {"type": "string", "description": "One distinctive sentence copied exactly from the document"}},
     ["sentence"],
 )
@@ -175,21 +177,63 @@ def second_opinion(text, key):
     return {"model": SECOND_MODEL, **data}
 
 
-def web_source_check(sentence, key):
-    prompt = (
-        f'Search the web for this exact sentence or a close paraphrase: "{sentence[:400]}". '
-        "Does it appear in any published page? Reply only with JSON: "
-        '{"found": true | false, "sources": [{"title": "", "url": ""}], "note": "<one sentence>"}'
+UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36"
+
+
+def strip_tags(s):
+    return html.unescape(re.sub(r"<.*?>", "", s)).strip()
+
+
+def search_web(query):
+    res = httpx.post("https://html.duckduckgo.com/html/", data={"q": query}, headers={"User-Agent": UA}, timeout=15, follow_redirects=True)
+    if res.status_code != 200:
+        return []
+    links = re.findall(r'<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>', res.text, re.S)
+    snippets = re.findall(r'<a[^>]+class="result__snippet"[^>]*>(.*?)</a>', res.text, re.S)
+    results = []
+    for (href, title), snippet in zip(links, snippets):
+        if "uddg=" in href:
+            href = unquote(parse_qs(urlparse(href).query)["uddg"][0])
+        results.append({"title": strip_tags(title), "url": href, "snippet": strip_tags(snippet)})
+    return results
+
+
+def search_wikipedia(query):
+    res = httpx.get(
+        "https://en.wikipedia.org/w/api.php",
+        params={"action": "query", "list": "search", "srsearch": query, "srlimit": 5, "format": "json"},
+        headers={"User-Agent": "VeritasAgent/1.0 (student project)"},
+        timeout=15,
     )
-    text, grounded = web_search(key, prompt)
-    data = parse_json(text)
-    sources = data.get("sources") or grounded
-    return {
-        "query": sentence[:400],
-        "found": bool(data.get("found")),
-        "sources": sources[:3] if data.get("found") else [],
-        "note": data.get("note", ""),
-    }
+    res.raise_for_status()
+    return [
+        {"title": r["title"], "url": "https://en.wikipedia.org/wiki/" + r["title"].replace(" ", "_"), "snippet": strip_tags(r["snippet"])}
+        for r in res.json().get("query", {}).get("search", [])
+    ]
+
+
+def shingles(text, n=4):
+    ws = words(text)
+    return {tuple(ws[i:i + n]) for i in range(len(ws) - n + 1)}
+
+
+def web_source_check(sentence):
+    sentence = sentence.strip()[:300]
+    engine = "duckduckgo"
+    try:
+        results = search_web(f'"{sentence}"') or search_web(sentence)
+    except httpx.HTTPError:
+        results = []
+    if not results:
+        engine = "wikipedia"
+        results = search_wikipedia(f'"{sentence}"') or search_wikipedia(sentence)
+    target = shingles(sentence)
+    matches = []
+    for r in results[:8]:
+        overlap = len(target & shingles(r["snippet"])) / max(len(target), 1)
+        if overlap >= 0.4:
+            matches.append({"title": r["title"], "url": r["url"], "overlap": round(overlap, 2)})
+    return {"query": sentence, "engine": engine, "found": bool(matches), "sources": matches[:3], "results_checked": len(results)}
 
 
 FEATURE_SCALE = {
@@ -239,7 +283,7 @@ def run_tool(name, args, state, key):
     if name == "second_opinion":
         return second_opinion(text, key), {}
     if name == "web_source_check":
-        return web_source_check(args.get("sentence") or text[:200], key), {}
+        return web_source_check(args.get("sentence") or text[:200]), {}
     if name == "compare_with_reference":
         return compare_with_reference(text, state.get("reference", "")), {}
     return {"error": f"Unknown tool {name}"}, {}
