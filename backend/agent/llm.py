@@ -13,7 +13,7 @@ if GEMINI_KEY:
     DEFAULTS = ("gemini-2.5-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-flash")
 else:
     BASE_URL = os.getenv("LLM_BASE_URL", "https://ai-gateway.vercel.sh/v1")
-    DEFAULTS = ("anthropic/claude-haiku-5.5", "google/gemini-3-flash", "openai/gpt-4.1-mini", "perplexity/sonar")
+    DEFAULTS = ("google/gemini-2.5-flash", "google/gemini-3-flash", "openai/gpt-4.1-mini", "perplexity/sonar")
 
 AGENT_MODEL = os.getenv("AGENT_MODEL", DEFAULTS[0])
 JUDGE_MODEL = os.getenv("JUDGE_MODEL", DEFAULTS[1])
