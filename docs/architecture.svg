@@ -57,7 +57,7 @@
 
   <rect x="365" y="362" width="140" height="56" rx="8" fill="#fff" stroke="#d97706" stroke-width="1.6"/>
   <text x="435" y="384" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">agent</text>
-  <text x="435" y="402" text-anchor="middle" font-size="10.5" fill="#64748b">Gemini 2.5 Flash · tool calling</text>
+  <text x="435" y="402" text-anchor="middle" font-size="10.5" fill="#64748b">Gemini 3.5 Flash-Lite · tools</text>
   <line x1="435" y1="328" x2="435" y2="360" stroke="#475569" stroke-width="1.5" marker-end="url(#a)"/>
 
   <rect x="555" y="362" width="125" height="56" rx="8" fill="#fff" stroke="#d97706"/>
@@ -70,7 +70,7 @@
 
   <rect x="365" y="462" width="140" height="50" rx="8" fill="#fff" stroke="#d97706"/>
   <text x="435" y="483" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">judge</text>
-  <text x="435" y="500" text-anchor="middle" font-size="10.5" fill="#64748b">structured JSON verdict</text>
+  <text x="435" y="500" text-anchor="middle" font-size="10.5" fill="#64748b">Gemini 3.5 Flash · JSON</text>
   <line x1="435" y1="418" x2="435" y2="460" stroke="#475569" stroke-width="1.5" marker-end="url(#a)"/>
   <text x="443" y="444" font-size="9.5" fill="#92400e">done or 8 steps</text>
 
@@ -96,8 +96,8 @@
     <text x="748" y="206">burstiness, diversity, voice</text>
     <text x="748" y="270">LLM-favoured words, transitions</text>
     <text x="748" y="334">AI-likeness per paragraph</text>
-    <text x="748" y="398">independent model cross-check</text>
-    <text x="748" y="462">Google Search grounding</text>
+    <text x="748" y="398">Gemma 4 independent check</text>
+    <text x="748" y="462">DuckDuckGo + Wikipedia search</text>
     <text x="748" y="526">style match with author sample</text>
   </g>
   <text x="850" y="560" text-anchor="middle" font-size="10.5" fill="#15803d">local Python · LLM · web</text>

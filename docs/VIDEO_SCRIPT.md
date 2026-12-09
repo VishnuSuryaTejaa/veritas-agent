@@ -11,12 +11,12 @@ Record the screen with your voice (QuickTime → File → New Screen Recording o
 | 3:00–4:15 | App: click **AI essay** → Run | While it runs, read the purple "Agent reasoning" lines aloud. Point out that the agent chose the tools and the order itself. Open one "Show raw output". When the verdict appears, explain the gauge, confidence, key signals and caveats. |
 | 4:15–5:00 | App: **Half AI, half human** → Run | Show that the agent calls `segment_scan`, and that the heat map shows the first paragraphs green and the last ones red: mixed authorship. |
 | 5:00–5:45 | App: **Student vs past work** → Run | Explain the use case: a teacher pastes the student's older assignment. The agent decides to call `compare_with_reference`, and the low style similarity becomes strong evidence. |
-| 5:45–6:15 | App: **From a URL** tab, paste a blog or news link | The agent first calls `fetch_url`, then analyses the extracted article. Mention the web source check with Google Search grounding. |
+| 5:45–6:15 | App: **From a URL** tab, paste a blog or news link | The agent first calls `fetch_url`, then analyses the extracted article. Mention the web source check, which searches DuckDuckGo and Wikipedia for a copied sentence. |
 | 6:15–6:45 | Vercel env vars page or `.env.example` | Deployment on Vercel: frontend as a static site, backend as a Python function, and the API key is only in environment variables, never in GitHub. |
 | 6:45–7:00 | App home page | Limitations (probabilistic, short texts, rate limits), future scope, thank you. |
 
 Tips
 
-- Run each sample once before recording so you know how long it takes (about 15–40 seconds).
-- If you hit a rate-limit error on the free key, wait a minute and run again.
+- Each run takes about 60–75 seconds. The free Gemini key allows only a limited number of requests per day per model, so don't run the samples many times before recording. The app falls back to other models automatically, but plan for about 10–15 runs a day.
+- The "Recent investigations" list replays old runs without calling the AI again. Use it to show a result a second time.
 - Speak about *why* the agent chose each tool. That is what the evaluators want to hear for "decision-making process".

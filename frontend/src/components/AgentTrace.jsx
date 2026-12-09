@@ -135,7 +135,7 @@ function TraceItem({ item }) {
         <Dot icon={Brain} tone="border-violet-200 text-violet-600" />
         <div className="min-w-0 rounded-xl bg-violet-50/70 px-3.5 py-2.5 text-sm leading-relaxed text-slate-700">
           <p className="mb-0.5 text-[11px] font-semibold tracking-wide text-violet-600 uppercase">Agent reasoning · step {item.step}</p>
-          <p className="whitespace-pre-wrap">{item.text}</p>
+          <p className="whitespace-pre-wrap">{item.text.replace(/\*\*/g, "")}</p>
         </div>
       </li>
     )

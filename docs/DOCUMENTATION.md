@@ -1,8 +1,8 @@
 # Veritas: Agentic AI Text Authenticity Investigator
 
 **Course:** Agentic AI & Autonomous Intelligence, Final Project
-**Live application:** {{FRONTEND_URL}}
-**Source code:** {{REPO_URL}}
+**Live application:** https://veritas-ai-agent.vercel.app
+**Source code:** https://github.com/VishnuSuryaTejaa/veritas-agent
 
 | Name | Roll number | Contribution |
 | --- | --- | --- |
@@ -34,7 +34,8 @@ Veritas is a full-stack web application:
 - **Frontend (React + Vite + Tailwind):** input panel, live agent trace, verdict card, paragraph heat map and history.
 - **Backend (FastAPI):** validates input, runs the agent and streams every step to the browser using Server-Sent Events.
 - **Agent (LangGraph):** a state graph with a planning node, a tool-calling agent node, a tool execution node and a judge node.
-- **Models (Google Gemini):** Gemini 2.5 Flash for the agent, the judge and grounded web search; Gemini 2.5 Flash-Lite as an independent second opinion.
+- **Models (Google):** Gemini 3.5 Flash-Lite for the agent, Gemini 3.5 Flash for the judge and Gemma 4 31B as an independent second opinion, with an automatic fallback chain when a model's free quota runs out.
+- **Web search:** DuckDuckGo, with the Wikipedia search API as fallback (neither needs a key).
 
 ## 4. Agent architecture
 
@@ -80,8 +81,8 @@ The investigating agent is optimised for *gathering* evidence. Letting the same 
 | `stylometry_scan` | Local Python | Computes sentence-length coefficient of variation (burstiness), moving-average type–token ratio, average word length, contractions, first-person usage, transitions, em-dashes and punctuation, then combines 7 weighted sub-signals into a 0–100 heuristic score. |
 | `phrase_scan` | Local Python | Counts about 90 words and phrases that LLMs overuse ("delve", "tapestry", "plays a crucial role", "it is important to note"…) and sentence-opening transitions, per 1000 words. |
 | `segment_scan` | Local Python | Scores each paragraph on its own and reports the spread, which reveals partly AI-written text. |
-| `second_opinion` | LLM | Asks Gemini 2.5 Flash-Lite, a different model from the agent, for an independent probability with reasons. |
-| `web_source_check` | LLM + Google Search | The agent chooses one distinctive sentence. Gemini with Google Search grounding checks whether it appears in a published page and returns sources. |
+| `second_opinion` | LLM | Asks Gemma 4 31B, a different model family from the agent, for an independent probability with reasons. |
+| `web_source_check` | Web search | The agent chooses one distinctive sentence. The tool runs an exact-phrase search on DuckDuckGo (falling back to the Wikipedia search API), then compares 4-word shingles of the sentence with each result snippet. An overlap of 40% or more counts as a published copy, and the matching sources are returned. |
 | `compare_with_reference` | Local Python | Builds a 10-feature style fingerprint for the document and for the author's reference sample, measures the scaled gap per feature and returns a similarity percentage and the largest differences. Only offered when a reference sample was provided. |
 
 Tools are described to the model with JSON schemas (OpenAI function-calling format). The list of tools offered changes with the input, which is part of the agent's environment design.
@@ -121,9 +122,11 @@ Before each tool call, the agent writes a one- or two-sentence justification, wh
 | --- | --- | --- |
 | Agent orchestration | LangGraph 1.3 | Explicit, inspectable state graph; conditional edges; built-in streaming of node updates |
 | LLM API | OpenAI Python SDK against Gemini's OpenAI-compatible endpoint | One client for tool calling and JSON output; easy to switch provider (Vercel AI Gateway is also supported) |
-| Agent / judge model | `gemini-2.5-flash` | Fast, reliable function calling, free tier |
-| Second-opinion model | `gemini-2.5-flash-lite` | Different, independent model for cross-checking |
-| Web search | Gemini `google_search` grounding tool | Live web evidence with sources |
+| Agent model | `gemini-3.5-flash-lite` | Fast, reliable function calling, larger free quota |
+| Judge model | `gemini-3.5-flash` | Stronger reasoning for the one call that decides the verdict |
+| Second-opinion model | `gemma-4-31b-it` | Different model family, so its opinion is independent |
+| Fallback chain | `gemini-flash-lite-latest`, `gemini-3.1-flash-lite`, `gemma-4-31b-it`, `gemma-4-26b-a4b-it` | Each model has its own free quota; a rate-limited call moves to the next one |
+| Web search | DuckDuckGo HTML search + Wikipedia API | Live web evidence without an API key |
 | API | FastAPI + StreamingResponse | Simple typed endpoints, SSE streaming |
 | Frontend | React 19, Vite 8, Tailwind CSS 4, lucide-react | Fast development, responsive UI |
 | Hosting | Vercel | Static frontend and Python Function backend, secrets in environment variables |
@@ -132,7 +135,28 @@ Before each tool call, the agent writes a one- or two-sentence justification, wh
 
 The four built-in samples were run through the deployed agent:
 
-{{RESULTS_TABLE}}
+| Sample | Tools the agent chose | Verdict | AI likelihood | Confidence | Paragraph scores |
+| --- | --- | --- | --- | --- | --- |
+| Human blog post | stylometry, phrases, segments, second opinion | likely human | 8% | high | 15, 15, 0 |
+| AI essay | stylometry, phrases, segments, second opinion | likely AI | 98% | high | 65, 86, 79, 79 |
+| Half AI, half human | stylometry, phrases, segments, second opinion | mixed | 75% | high | **23, 23**, 86, 79 |
+| AI essay + student's past work as reference | stylometry, phrases, **compare_with_reference**, segments, second opinion | likely AI | 98% | high | 65, 86, 79, 79 |
+
+Each run took about 55–75 seconds on the free tier. All four verdicts were correct.
+
+### Screenshots
+
+![Agent trace](screenshots/agent-trace.jpg)
+
+*The live agent trace: the agent explains its plan, then calls stylometry, phrase and paragraph scans in one step.*
+
+![Verdict](screenshots/verdict.jpg)
+
+*The verdict for the mixed sample: AI likelihood, confidence, evidence tiles, key signals, a recommendation and caveats.*
+
+![Heat map](screenshots/heatmap.jpg)
+
+*The paragraph heat map separates the two human paragraphs (green) from the two AI-written ones (red).*
 
 The agent picked a different set of tools depending on the input. It used `compare_with_reference` only when a reference was given and leaned on `segment_scan` for the mixed text, whose paragraph heat map clearly separates the human paragraphs from the AI-written ones.
 
@@ -147,7 +171,8 @@ The agent picked a different set of tools depending on the input. It used `compa
 - Detection is probabilistic. Formal human writing (legal, scientific) can look uniform, and AI text edited by a person can look human.
 - Short texts (under about 150 words) give weak evidence.
 - The heuristic thresholds were tuned by hand on sample texts, not trained on a large labelled dataset.
-- The free Gemini tier has rate limits.
+- The free Gemini tier has small daily limits per model (20 requests a day for `gemini-3.5-flash`). The fallback chain keeps the app working, but heavy use can still exhaust every model for the day.
+- DuckDuckGo sometimes throttles automated searches; the tool then searches Wikipedia only.
 
 ## 12. Future scope
 
@@ -165,7 +190,8 @@ Veritas shows how an agentic design improves on a single-score AI detector. The 
 
 - LangGraph documentation: https://langchain-ai.github.io/langgraph/
 - Gemini API, OpenAI compatibility: https://ai.google.dev/gemini-api/docs/openai
-- Gemini API, grounding with Google Search: https://ai.google.dev/gemini-api/docs/google-search
+- Gemini API rate limits: https://ai.google.dev/gemini-api/docs/rate-limits
+- MediaWiki search API: https://www.mediawiki.org/wiki/API:Search
 - FastAPI documentation: https://fastapi.tiangolo.com/
 - Covington & McFall (2010), "Cutting the Gordian Knot: The Moving-Average Type–Token Ratio (MATTR)"
 - Gehrmann et al. (2019), "GLTR: Statistical Detection and Visualization of Generated Text"

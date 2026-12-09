@@ -60,6 +60,17 @@ def to_events(node, data):
         yield {"type": "verdict", "verdict": data.get("verdict", {}), "segments": data.get("segments", [])}
 
 
+def error_text(e):
+    body = getattr(e, "body", None)
+    if isinstance(body, list) and body:
+        body = body[0]
+    if isinstance(body, dict):
+        body = body.get("error", body)
+    if isinstance(body, dict) and body.get("message"):
+        return f"{type(e).__name__}: {body['message'][:300]}"
+    return f"{type(e).__name__}: {e}"
+
+
 def stream(state, key):
     yield sse({"type": "start", "models": models()})
     config = {"configurable": {"api_key": key}, "recursion_limit": 40}
@@ -69,7 +80,7 @@ def stream(state, key):
                 for event in to_events(node, data or {}):
                     yield sse(event)
     except Exception as e:
-        yield sse({"type": "error", "message": f"{type(e).__name__}: {e}"})
+        yield sse({"type": "error", "message": error_text(e)})
     yield sse({"type": "done"})
 
 
