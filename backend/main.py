@@ -1,5 +1,7 @@
 import json
 import os
+import queue
+import threading
 
 from dotenv import load_dotenv
 
@@ -74,13 +76,28 @@ def error_text(e):
 def stream(state, key):
     yield sse({"type": "start", "models": models()})
     config = {"configurable": {"api_key": key}, "recursion_limit": 40}
-    try:
-        for update in graph.stream(state, config=config, stream_mode="updates"):
-            for node, data in update.items():
-                for event in to_events(node, data or {}):
-                    yield sse(event)
-    except Exception as e:
-        yield sse({"type": "error", "message": error_text(e)})
+    events = queue.Queue()
+
+    def work():
+        try:
+            for update in graph.stream(state, config=config, stream_mode="updates"):
+                for node, data in update.items():
+                    for event in to_events(node, data or {}):
+                        events.put(event)
+        except Exception as e:
+            events.put({"type": "error", "message": error_text(e)})
+        events.put(None)
+
+    threading.Thread(target=work, daemon=True).start()
+    while True:
+        try:
+            event = events.get(timeout=5)
+        except queue.Empty:
+            yield ": ping\n\n"
+            continue
+        if event is None:
+            break
+        yield sse(event)
     yield sse({"type": "done"})
 
 
