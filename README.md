@@ -26,6 +26,19 @@ Veritas is an agentic AI application that investigates whether a piece of writin
 - **History.** The last 8 investigations are saved in the browser.
 - **Quota-aware model fallback.** If a model hits its free-tier limit or is overloaded, the call moves to the next model in a fallback chain, so the app keeps working.
 
+## Course concepts used (CDS405)
+
+- **Agent architecture:** plan node (planner), Gemini agent node (reasoning engine), LangGraph state (short-term memory), browser history (long-term memory)
+- **ReAct and plan-and-execute:** the agent reasons, calls tools, reads the results and loops until it has enough evidence
+- **Function calling:** seven tools with JSON schemas, several called in one turn
+- **Multi-agent collaboration:** investigator, second-opinion model and judge share evidence through the graph state
+- **Reflection:** a separate judge model re-checks the evidence and lists caveats
+- **Retrieval and similarity:** web source check grounds "copied" in real search results; author comparison uses a style vector and a distance score
+- **Guardrails and security:** prompt-injection rules, SSRF block on URLs, input limits, step limit, validated JSON verdict
+- **Observability and explainability:** live agent trace, key signals with numbers, paragraph heat map
+
+The full mapping, unit by unit, is in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md#9-course-concepts-applied-cds405).
+
 ## Tech stack
 
 | Layer | Technology |

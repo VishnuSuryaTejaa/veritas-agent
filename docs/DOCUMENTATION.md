@@ -132,7 +132,38 @@ Before each tool call, the agent writes a one- or two-sentence justification, wh
 | Frontend | React 19, Vite 8, Tailwind CSS 4, lucide-react | Fast development, responsive UI |
 | Hosting | Vercel | Static frontend and Python Function backend, secrets in environment variables |
 
-## 9. Results
+## 9. Course concepts applied (CDS405)
+
+I planned Veritas around the five units of CDS405, so every main idea from the course is used somewhere in the code. This table is also my map for the viva.
+
+| Unit | Concept from the course | Where it is in Veritas |
+| --- | --- | --- |
+| 1 | Agent architecture: planner, reasoning engine, memory, environment | `plan` node = planner, `agent` node on Gemini = reasoning engine, LangGraph `State` = memory, the text, URL and web = environment (`graph.py`) |
+| 1 | Goal-based agent | The goal is a verdict on authorship. The agent keeps picking tools until it has enough evidence for that goal, then stops |
+| 1 | Agent lifecycle: perceive, plan, act, observe, decide | `plan` reads the input, `agent` picks tools, `tools` runs them, results go back to `agent`, `judge` decides |
+| 1 | Prompt engineering: system prompt, role prompting, prompt chaining | `AGENT_PROMPT` gives the role of a forensic analyst and `JUDGE_PROMPT` the role of a judge; plan → agent → judge is a prompt chain (`prompts.py`) |
+| 1 | LLM limitations: hallucination, context window, latency | The judge decides only from tool evidence with numbers (grounding); input capped at 15,000 characters; 30 s timeout per model with a fallback chain (`llm.py`) |
+| 2 | LLM families | Gemini 3.5 Flash-Lite as the agent, Gemini 3.5 Flash as the judge, Gemma 4 (an open model from a different family) as the second opinion |
+| 2 | Similarity measures | `compare_with_reference` turns both texts into a style vector (sentence variation, vocabulary, contractions, first person, transitions) and converts the scaled distance into a similarity score |
+| 2 | Retrieval and grounding (RAG idea) | `web_source_check` retrieves search results (DuckDuckGo, Wikipedia as fallback) and compares 4-word shingles, so "copied" is grounded in real sources |
+| 2 | Short-term vs long-term memory, context management | Short-term: `messages` and `evidence` in the graph state with an `operator.add` reducer (buffer memory). Long-term: past investigations kept in the browser. Context: the judge gets a compact brief and the evidence, not raw HTML |
+| 3 | Function calling and tool integration | Seven tools described with JSON schemas (`tool_specs`); the model can call several in one turn (`tools.py`) |
+| 3 | LangGraph stateful workflow | `StateGraph` with a conditional edge (`route`) and an agent ⇄ tools loop |
+| 3 | ReAct and Plan-and-Execute | The agent writes a reason, calls tools (act), reads the results (observe) and repeats; the plan node runs before the loop |
+| 3 | API integration: REST, FastAPI, JSON | `POST /api/investigate` and `GET /api/health`, with Server-Sent Events for live steps (`main.py`) |
+| 4 | Chain-of-thought | The agent must explain why before each tool call; this shows as "Agent reasoning" in the trace |
+| 4 | Reflection and feedback loop | The judge is a separate model that re-checks the investigator's evidence, weighs signals and lists caveats |
+| 4 | Task decomposition | The document is split into paragraphs and each one is scored (`segment_scan`), which is how mixed authorship is found |
+| 4 | Multi-agent collaboration (hierarchical, debate, blackboard) | Three model roles: investigator, second opinion and judge. They share evidence through the graph state like a blackboard, and the judge settles disagreements |
+| 4 | Orchestration and scheduling | LangGraph controls the order; `MAX_STEPS = 8` and a recursion limit stop endless loops |
+| 5 | Prompt injection and AI security | The document is wrapped in `<<< >>>` and both prompts say to ignore instructions inside it; `fetch_url` blocks private and local addresses (SSRF) |
+| 5 | Guardrails and validation | At least 40 words, at most 15,000 characters; the judge's JSON is parsed and normalised (`normalize()`), with probability clamped to 0–100 and only allowed verdict labels |
+| 5 | Agent monitoring and observability | Every thought, tool call and result is streamed and shown in the Agent trace panel, with the raw tool output |
+| 5 | Evaluation metrics | Four labelled test samples with expected vs actual verdicts (section 10) |
+| 5 | Explainable AI | Key signals with numbers, a paragraph heat map, caveats and a recommendation |
+| 5 | Responsible AI | Results are framed as evidence, not proof; the recommendation is to talk to the student, not to punish |
+
+## 10. Results
 
 The four built-in samples were run through the deployed agent:
 
@@ -161,13 +192,13 @@ Each run took about 55–75 seconds on the free tier. All four verdicts were cor
 
 The agent picked a different set of tools depending on the input. It used `compare_with_reference` only when a reference was given and leaned on `segment_scan` for the mixed text, whose paragraph heat map clearly separates the human paragraphs from the AI-written ones.
 
-## 10. Security and configuration
+## 11. Security and configuration
 
 - No API key is stored in the repository. Keys are read from environment variables (`backend/.env` locally, Vercel environment variables in production), and `.env` files are git-ignored. `.env.example` documents every variable.
 - `fetch_url` resolves the hostname and refuses private, loopback, link-local and reserved IP addresses to prevent server-side request forgery.
 - Input size is capped (15,000 characters) and the agent is limited to 8 steps per investigation.
 
-## 11. Limitations
+## 12. Limitations
 
 - Detection is probabilistic. Formal human writing (legal, scientific) can look uniform, and AI text edited by a person can look human.
 - Short texts (under about 150 words) give weak evidence.
@@ -175,7 +206,7 @@ The agent picked a different set of tools depending on the input. It used `compa
 - The free Gemini tier has small daily limits per model (20 requests a day for `gemini-3.5-flash`). The fallback chain keeps the app working, but heavy use can still exhaust every model for the day.
 - DuckDuckGo sometimes throttles automated searches; the tool then searches Wikipedia only.
 
-## 12. Future scope
+## 13. Future scope
 
 - Train a lightweight classifier on a labelled corpus (for example HC3 or RAID) and add it as another tool.
 - Token-level perplexity scoring with an open-source model.
@@ -183,11 +214,11 @@ The agent picked a different set of tools depending on the input. It used `compa
 - Long-term memory of each author's writing fingerprint.
 - Multi-language support.
 
-## 13. Conclusion
+## 14. Conclusion
 
 Veritas shows how an agentic design improves on a single-score AI detector. The LangGraph agent plans its own investigation, uses local statistics, a second model, the live web and the author's own writing as independent evidence, and a separate judge turns that evidence into a transparent, explained verdict. The live trace makes the agent's decisions visible, so a teacher or editor can see why the system reached its conclusion and decide for themselves.
 
-## 14. References
+## 15. References
 
 - LangGraph documentation: https://langchain-ai.github.io/langgraph/
 - Gemini API, OpenAI compatibility: https://ai.google.dev/gemini-api/docs/openai
