@@ -34,10 +34,10 @@ def models():
 
 
 def chat(key, model, messages, tools=None, temperature=0.2):
-    client = OpenAI(api_key=key, base_url=BASE_URL, timeout=60, max_retries=0)
+    client = OpenAI(api_key=key, base_url=BASE_URL, max_retries=0)
     error = None
     for name in [model] + [m for m in FALLBACK_MODELS if m != model]:
-        kwargs = {"model": name, "messages": messages, "temperature": temperature}
+        kwargs = {"model": name, "messages": messages, "temperature": temperature, "timeout": 75 if name.startswith("gemma") else 30}
         if tools:
             kwargs["tools"] = tools
         try:
